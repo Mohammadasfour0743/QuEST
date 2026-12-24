@@ -585,6 +585,24 @@ void gpu_statevec_anyCtrlOneTargDiagMatr_sub(Qureg qureg, ConstList64 ctrls, Con
     qindex ctrlStateMask = util_getBitMask(ctrls, ctrlStates);
     auto elems = getGpuQcompArray<2>(matr.elems); // explicit template for MSVC, grr!
 
+    #ifdef TOPIC1
+
+        // OPTION 2: diag(1, x) leaves target=0 amps unchanged, so skip them
+    if (matr.elems[0] == qcomp(1,0) && util_isQubitInSuffix(targ, qureg)) {
+
+        List64 qubits = ctrls;
+        qubits.push_back(targ);
+
+        //we only require the target bit (MSB) to be 1, so we only require half the num of threads
+        qindex numChanged = numThreads / 2;
+        kernel_statevec_phaseOnOnes <<<getNumBlocks(numChanged, numThreadsPerBlock), numThreadsPerBlock>>> (
+            getGpuQcompPtr(qureg.gpuAmps), numChanged, util_getSorted(qubits),
+            ctrlStateMask | (QINDEX_ONE << targ), elems[1]
+        );
+        return;
+    }
+    #endif
+
     kernel_statevec_anyCtrlOneTargDiagMatr_sub <NumCtrls> <<<numBlocks, numThreadsPerBlock>>> (
         getGpuQcompPtr(qureg.gpuAmps), numThreads, qureg.rank, qureg.logNumAmpsPerNode, sortedCtrls,
        	ctrlStateMask, targ, elems[0], elems[1]

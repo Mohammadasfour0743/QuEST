@@ -498,6 +498,18 @@ __global__ void kernel_statevec_anyCtrlOneTargDiagMatr_sub(
     amps[j] *= m1 + b * (m2 - m1);
 }
 
+//NEW FOR TOPIC 1
+__global__ void kernel_statevec_phaseOnOnes(
+    gpu_qcomp* amps, qindex numThreads,
+    _GRID_CONST_OPT const List64 qubits,
+    qindex qubitStateMask, gpu_qcomp phase
+) {
+    GET_THREAD_IND(n, numThreads);
+
+    // j = nth index where all controls AND the target have the required values
+    qindex j = insertBitsWithMaskedValues(n, qubits.data(), qubits.size(), qubitStateMask);
+    amps[j] *= phase;
+}
 
 
 /*
