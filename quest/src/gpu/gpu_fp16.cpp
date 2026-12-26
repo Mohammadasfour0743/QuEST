@@ -199,7 +199,7 @@ void gpu_fp16_applySwap(QuregFp16 qureg, int qubit1, int qubit2) {
 
 
 qreal gpu_fp16_calcTotalProb(QuregFp16 qureg) {
-    auto* amps = thrust::device_pointer_cast(getFp16Amps(qureg));
+    auto amps = thrust::device_pointer_cast(getFp16Amps(qureg));
     return thrust::transform_reduce(
         amps, amps + qureg.numAmps, Fp16NormFunctor(), qreal(0), thrust::plus<qreal>());
 }
