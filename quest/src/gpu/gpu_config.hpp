@@ -100,6 +100,9 @@ void gpu_finalizeCuQuantum();
 qcomp* gpu_allocArray(qindex numLocalAmps);
 void gpu_deallocArray(qcomp* amps);
 
+void* gpu_allocFp16Array(qindex numLocalAmps);
+void gpu_deallocFp16Array(void* amps);
+
 void gpu_copyArray(qcomp* dest, qcomp* src, qindex dim);
 
 void gpu_copyCpuToGpu(qcomp* cpuArr, qcomp* gpuArr, qindex numElems);

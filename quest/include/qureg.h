@@ -79,6 +79,19 @@ typedef struct {
 
 } Qureg;
 
+#if QUEST_COMPILE_CUDA && ! QUEST_COMPILE_HIP
+/** A CUDA-only statevector whose complex amplitudes use two IEEE binary16 values.
+ *
+ * This experimental register is separate from @c Qureg and is supported only by
+ * the FP16-specific operations in @c experimental.h.
+ */
+typedef struct {
+    int numQubits;
+    qindex numAmps;
+    void* gpuAmps;
+} QuregFp16;
+#endif
+
 /** @} */
 
 

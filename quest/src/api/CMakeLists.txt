@@ -16,3 +16,7 @@ target_sources(QuEST
   trotterisation.cpp
   types.cpp
 )
+
+if (QUEST_ENABLE_CUDA)
+  target_sources(QuEST PRIVATE fp16.cpp)
+endif()

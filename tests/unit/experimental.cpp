@@ -21,6 +21,7 @@
 #include "tests/utils/compare.hpp"
 
 #include <filesystem>
+#include <cmath>
 
 using Catch::Matchers::ContainsSubstring;
 
@@ -136,6 +137,51 @@ TEST_CASE( "getQuESTNumGpuThreadsPerBlock", TEST_CATEGORY ) {
         SUCCEED( );
     }
 }
+
+#if QUEST_COMPILE_CUDA && ! QUEST_COMPILE_HIP
+TEST_CASE( "FP16 QFT gate path", TEST_CATEGORY ) {
+
+    QuESTEnv env = getQuESTEnv();
+    if (!env.isGpuAccelerated || env.isDistributed) {
+        SUCCEED();
+        return;
+    }
+
+    constexpr int numQubits = 3;
+    Qureg ref = createForcedQureg(numQubits);
+    QuregFp16 fp16 = createQuregFp16(numQubits);
+
+    initPlusState(ref);
+    initPlusStateFp16(fp16);
+
+    qreal pi = static_cast<qreal>(std::acos(-1.0));
+    for (int target=numQubits-1; target>=0; target--) {
+        applyHadamard(ref, target);
+        applyHadamardFp16(fp16, target);
+
+        for (int control=target-1; control>=0; control--) {
+            qreal angle = pi / (1 << (target-control));
+            applyTwoQubitPhaseShift(ref, control, target, angle);
+            applyTwoQubitPhaseShiftFp16(fp16, control, target, angle);
+        }
+    }
+
+    for (int qubit=0; qubit<numQubits/2; qubit++) {
+        applySwap(ref, qubit, numQubits-1-qubit);
+        applySwapFp16(fp16, qubit, numQubits-1-qubit);
+    }
+
+    qreal refProb0 = calcProbOfBasisState(ref, 0);
+    qreal fp16Prob0 = calcProbOfBasisStateFp16(fp16, 0);
+    qreal fp16TotalProb = calcTotalProbFp16(fp16);
+
+    destroyQuregFp16(fp16);
+    destroyQureg(ref);
+
+    REQUIRE( std::abs(fp16Prob0 - refProb0) < 0.02 );
+    REQUIRE( std::abs(fp16TotalProb - 1) < 0.02 );
+}
+#endif
 
 
 TEST_CASE( "saveQuregToFile", TEST_CATEGORY ) {

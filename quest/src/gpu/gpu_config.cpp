@@ -24,6 +24,7 @@
 #include <array>
 #include <string>
 #include <algorithm>
+#include <cstdint>
 
 
 #if QUEST_COMPILE_CUDA && ! (defined(__NVCC__) || defined(__HIP__))
@@ -504,12 +505,44 @@ qcomp* gpu_allocArray(qindex length) {
 #endif
 }
 
+void* gpu_allocFp16Array(qindex length) {
+#if QUEST_COMPILE_CUDA
+
+    size_t numBytes = static_cast<size_t>(length) * 2 * sizeof(std::uint16_t);
+
+    void* ptr;
+    cudaError_t errCode = cudaMalloc(&ptr, numBytes);
+
+    if (errCode == cudaErrorMemoryAllocation) {
+        clearPossibleCudaError();
+        return nullptr;
+    }
+
+    CUDA_CHECK(errCode);
+    return ptr;
+
+#else
+    error_gpuAllocButGpuNotCompiled();
+    return nullptr;
+#endif
+}
+
 
 void gpu_deallocArray(qcomp* amps) {
 #if QUEST_COMPILE_CUDA
 
     // cudaFree on nullptr is fine
     CUDA_CHECK( cudaFree(amps) );
+
+#else
+    error_gpuDeallocButGpuNotCompiled();
+#endif
+}
+
+void gpu_deallocFp16Array(void* amps) {
+#if QUEST_COMPILE_CUDA
+
+    CUDA_CHECK(cudaFree(amps));
 
 #else
     error_gpuDeallocButGpuNotCompiled();

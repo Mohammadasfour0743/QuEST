@@ -258,6 +258,19 @@ namespace report {
     string NEW_QUREG_GPU_AMPS_ALLOC_FAILED = 
         "Allocation of memory to store the GPU amplitudes failed.";
 
+    string NEW_FP16_QUREG_SIZE_WOULD_EXCEED_SIZEOF =
+        "Cannot create an FP16 Qureg of ${NUM_QUBITS} qubits because its GPU memory size would overflow size_t.";
+
+    string NEW_FP16_QUREG_CANNOT_FIT_INTO_GPU_MEM =
+        "The FP16 Qureg of ${NUM_QUBITS} qubits requires 4 * 2^${NUM_QUBITS} bytes, exceeding the ${VRAM_SIZE} bytes of currently available GPU memory.";
+
+    string NEW_FP16_QUREG_GPU_AMPS_ALLOC_FAILED =
+        "Allocation of GPU memory to store the FP16 Qureg amplitudes failed.";
+
+    string NEW_FP16_QUREG_IN_DISTRIBUTED_ENV =
+        "The experimental FP16 Qureg does not support a distributed QuEST environment.";
+
+
     string NEW_QUREG_CPU_COMM_BUFFER_ALLOC_FAILED = 
         "Allocation of memory for the distributed CPU communication buffer failed.";
 
@@ -271,6 +284,11 @@ namespace report {
 
     string INVALID_QUREG_FIELDS = 
         "Received an invalid Qureg, which had invalid or incompatible fields isDensityMatrix=${DENS_MATR}, numQubits=${NUM_QUBITS}, numAmps=${NUM_AMPS}. It is likely this Qureg was not initialised with createQureg().";
+
+#if QUEST_COMPILE_CUDA && ! QUEST_COMPILE_HIP
+    string INVALID_FP16_QUREG_FIELDS =
+        "Received an invalid FP16 Qureg with numQubits=${NUM_QUBITS}, numAmps=${NUM_AMPS}, or gpuAmps=${GPU_AMPS}. It is likely this Qureg was not initialised with createQuregFp16().";
+#endif
 
     string QUREG_NOT_DENSITY_MATRIX =
         "Expected a density matrix Qureg but received a statevector.";
@@ -1932,6 +1950,61 @@ void validate_newQuregParams(int numQubits, int isDensMatr, int isDistrib, int i
     assertQuregFitsInCpuMem(numQubits, isDensMatr, isDistrib, env, caller);
     assertQuregFitsInGpuMem(numQubits, isDensMatr, isDistrib, isGpuAccel, env, caller);
 }
+
+#if QUEST_COMPILE_CUDA && ! QUEST_COMPILE_HIP
+void validate_newFp16QuregParams(int numQubits, QuESTEnv env, const char* caller) {
+
+    if (!global_isValidationEnabled)
+        return;
+
+    assertQuregNonEmpty(numQubits, caller);
+    assertThat(env.isDistributed == 0, report::NEW_FP16_QUREG_IN_DISTRIBUTED_ENV, caller);
+    assertQuregDeploysEnabledByEnv(0, 1, 0, env, caller);
+    assertQuregTotalNumAmpsDontExceedMaxIndex(numQubits, 0, caller);
+
+    int maxNumQubitsBySizeof = static_cast<int>(sizeof(size_t) * 8) - 3;
+    tokenSubs sizeVars = {{"${NUM_QUBITS}", numQubits}};
+    assertThat(numQubits <= maxNumQubitsBySizeof, report::NEW_FP16_QUREG_SIZE_WOULD_EXCEED_SIZEOF, sizeVars, caller);
+
+    size_t numAmps = static_cast<size_t>(1) << numQubits;
+    size_t numBytes = numAmps * 4;
+    size_t availableGpuMem = gpu_getCurrentAvailableMemoryInBytes();
+    tokenSubs memVars = {
+        {"${NUM_QUBITS}", numQubits},
+        {"${VRAM_SIZE}",  availableGpuMem}};
+    assertThat(numBytes <= availableGpuMem, report::NEW_FP16_QUREG_CANNOT_FIT_INTO_GPU_MEM, memVars, caller);
+}
+
+
+void validate_newFp16QuregAllocs(QuregFp16 qureg, const char* caller) {
+
+    if (!global_isValidationEnabled)
+        return;
+
+    assertThat(qureg.gpuAmps != nullptr, report::NEW_FP16_QUREG_GPU_AMPS_ALLOC_FAILED, caller);
+}
+
+
+void validate_fp16QuregFields(QuregFp16 qureg, const char* caller) {
+
+    if (!global_isValidationEnabled)
+        return;
+
+    int maxNumQubits = mem_getMaxNumQuregQubitsBeforeIndexOverflow(0);
+    maxNumQubits = std::min(maxNumQubits, static_cast<int>(sizeof(size_t) * 8) - 3);
+
+    bool valid = qureg.numQubits >= 1 && qureg.numQubits <= maxNumQubits;
+    if (valid)
+        valid = qureg.numAmps == powerOf2(qureg.numQubits);
+    valid &= qureg.gpuAmps != nullptr;
+
+    tokenSubs vars = {
+        {"${NUM_QUBITS}", qureg.numQubits},
+        {"${NUM_AMPS}",   qureg.numAmps},
+        {"${GPU_AMPS}",   qureg.gpuAmps != nullptr}};
+    assertThat(valid, report::INVALID_FP16_QUREG_FIELDS, vars, caller);
+}
+#endif
 
 void validate_newQuregAllocs(Qureg qureg, const char* caller) {
 

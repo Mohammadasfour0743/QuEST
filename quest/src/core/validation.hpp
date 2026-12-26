@@ -125,6 +125,12 @@ void validate_newQuregParams(int numQubits, int isDensMatr, int isDistrib, int i
 
 void validate_newQuregAllocs(Qureg qureg, const char* caller);
 
+#if QUEST_COMPILE_CUDA && ! QUEST_COMPILE_HIP
+void validate_newFp16QuregParams(int numQubits, QuESTEnv env, const char* caller);
+void validate_newFp16QuregAllocs(QuregFp16 qureg, const char* caller);
+void validate_fp16QuregFields(QuregFp16 qureg, const char* caller);
+#endif
+
 void validate_newQuregFileMatchesPrecision(size_t fileQrealBytes, const char* caller);
 
 void validate_newQuregNumNodesMatchesSavedFile(int numSavedNodes, int numAutoDeployedNodes, int numAvailableNodes, int numQubits, bool isDensMatr, const char* caller);

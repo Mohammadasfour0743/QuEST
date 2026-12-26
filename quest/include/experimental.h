@@ -51,6 +51,41 @@ extern "C" {
  */
 void initCustomMpiQuESTEnv(int useDistrib, bool userOwnsMpi, int useGpuAccel, int useMultithread);
 
+#if QUEST_COMPILE_CUDA && ! QUEST_COMPILE_HIP
+/** Creates an experimental, CUDA-only FP16 statevector, initialised to |0...0>.
+ *
+ * Amplitudes are stored as two IEEE binary16 values. This register is not
+ * compatible with the standard Qureg operations; only the FP16-specific
+ * operations below may be used on it.
+ */
+QuregFp16 createQuregFp16(int numQubits);
+
+/** Frees an FP16 statevector created by createQuregFp16(). */
+void destroyQuregFp16(QuregFp16 qureg);
+
+/** Initialises every amplitude to the binary16-rounded value 1/sqrt(2^N). */
+void initPlusStateFp16(QuregFp16 qureg);
+
+/** Applies a Hadamard gate using binary16 amplitude arithmetic. */
+void applyHadamardFp16(QuregFp16 qureg, int target);
+
+/** Applies a two-qubit controlled phase shift using binary16 amplitude arithmetic.
+ *
+ * The phase coefficients are calculated from the angle and rounded to binary16
+ * before the amplitude multiplication.
+ */
+void applyTwoQubitPhaseShiftFp16(QuregFp16 qureg, int target1, int target2, qreal angle);
+
+/** Applies a swap gate. */
+void applySwapFp16(QuregFp16 qureg, int qubit1, int qubit2);
+
+/** Returns the total probability, accumulated in qreal precision. */
+qreal calcTotalProbFp16(QuregFp16 qureg);
+
+/** Returns one basis-state probability, accumulated in qreal precision. */
+qreal calcProbOfBasisStateFp16(QuregFp16 qureg, qindex index);
+#endif
+
 
 #if QUEST_COMPILE_SUBCOMM
 /** @notyetdoced
